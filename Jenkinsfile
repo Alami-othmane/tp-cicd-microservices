@@ -1,0 +1,133 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    tools {
+        maven 'maven'
+    }
+
+    environment {
+        JAVA_HOME = 'C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.13.9-hotspot'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build & Test Microservices') {
+            parallel {
+                stage('Build Car') {
+                    steps {
+                        dir('car') {
+                            bat 'mvn -B clean verify'
+                        }
+                    }
+                }
+                stage('Build Client') {
+                    steps {
+                        dir('client') {
+                            bat 'mvn -B clean verify'
+                        }
+                    }
+                }
+                stage('Build Gateway') {
+                    steps {
+                        dir('gateway') {
+                            bat 'mvn -B clean verify'
+                        }
+                    }
+                }
+                stage('Build Eureka') {
+                    steps {
+                        dir('server_eureka') {
+                            bat 'mvn -B clean verify'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            parallel {
+                stage('Analyze Car') {
+                    steps {
+                        dir('car') {
+                            withSonarQubeEnv('sonarqube') {
+                                bat '@mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=car -Dsonar.projectName=car -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                            }
+                        }
+                    }
+                }
+                stage('Analyze Client') {
+                    steps {
+                        dir('client') {
+                            withSonarQubeEnv('sonarqube') {
+                                bat '@mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=client -Dsonar.projectName=client -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy Docker Compose') {
+            steps {
+                dir('deploy') {
+                    bat '''
+                        if not exist .env copy /Y .env.example .env
+                        docker compose up -d --build
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Services Availability') {
+            steps {
+                bat '''
+                    powershell -NoProfile -ExecutionPolicy Bypass -Command "$checks = @(@{Name='Eureka';Url='http://localhost:8761'},@{Name='Consul';Url='http://localhost:8500/v1/status/leader'},@{Name='Client';Url='http://localhost:8088/api/client'},@{Name='Car';Url='http://localhost:8089/api/car'},@{Name='Gateway';Url='http://localhost:8888/SERVICE-CLIENT/api/client'},@{Name='phpMyAdmin';Url='http://localhost:8081'}); $deadline = (Get-Date).AddSeconds(90); $pending = @($checks); while ($pending.Count -gt 0 -and (Get-Date) -lt $deadline) { $next = @(); foreach ($c in $pending) { try { $r = Invoke-WebRequest -Uri $c.Url -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 400) { Write-Host ('[OK] ' + $c.Name + ' -> ' + $c.Url + ' (HTTP ' + $r.StatusCode + ')') } else { $next += $c } } catch { $next += $c } }; $pending = $next; if ($pending.Count -gt 0) { Start-Sleep -Seconds 5 } }; if ($pending.Count -gt 0) { foreach ($c in $pending) { Write-Host ('[FAIL] ' + $c.Name + ' -> ' + $c.Url) }; exit 1 }"
+                '''
+            }
+        }
+
+        stage('Final Summary') {
+            steps {
+                dir('deploy') {
+                    bat 'docker compose ps'
+                }
+                echo '''
+============================================================
+  PIPELINE CI/CD MICROSERVICES - SUCCÈS
+------------------------------------------------------------
+  Eureka Server  : http://localhost:8761
+  Consul UI      : http://localhost:8500
+  API Gateway    : http://localhost:8888/SERVICE-CLIENT/api/client
+  Client Service : http://localhost:8088/api/client
+  Car Service    : http://localhost:8089/api/car
+  phpMyAdmin     : http://localhost:8081
+  SonarQube      : http://localhost:9999
+============================================================
+'''
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
+        }
+        success {
+            echo 'Pipeline terminé avec succès : build, tests, analyses SonarQube et déploiement validés.'
+        }
+        failure {
+            echo 'Échec du pipeline CI/CD : consultez les logs du stage en erreur.'
+        }
+    }
+}
