@@ -1,0 +1,37 @@
+# Secrets et fichiers d'environnement locaux
+.env
+deploy/.env
+*.pem
+*.key
+*.token
+local-secrets.json
+
+# Builds Maven / Java
+**/target/
+*.jar
+*.war
+*.ear
+*.class
+
+# IDE / Éditeurs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs et fichiers temporaires
+*.log
+logs/
+tmp/
+.DS_Store
+Thumbs.db
+
+# Fichiers locaux Jenkins / Ngrok
+.jenkins/
+jenkins-cli.jar
+ngrok.yml
+ngrok.exe

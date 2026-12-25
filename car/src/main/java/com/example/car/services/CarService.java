@@ -18,7 +18,8 @@ public class CarService {
     private CarRepository carRepository;
     @Autowired
     private RestTemplate restTemplate;
-    private final String URL = "http://localhost:8888/SERVICE-CLIENT";
+    @org.springframework.beans.factory.annotation.Value("${client.service.url:http://localhost:8888/SERVICE-CLIENT}")
+    private String URL;
 
     public List<CarResponse> findAll() {
         List<Car> cars = carRepository.findAll();

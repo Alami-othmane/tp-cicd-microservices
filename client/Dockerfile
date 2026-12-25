@@ -1,11 +1,11 @@
-FROM maven:3.8.4-openjdk-17 AS builder
+FROM maven:3.9.9-eclipse-temurin-17 AS builder
 WORKDIR /app
+COPY ./pom.xml ./
 COPY ./src ./src
-COPY ./pom.xml .
-RUN mvn clean package -DskipTests
+RUN mvn -B clean package -DskipTests
 
-FROM openjdk:17-jdk-alpine
-VOLUME /tmp
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
 ARG JAR_FILE=target/*.jar
-COPY ${JAR_FILE} client-service.jar
-ENTRYPOINT ["java","-jar","/client-service.jar"]
+COPY --from=builder /app/${JAR_FILE} client-service.jar
+ENTRYPOINT ["java", "-jar", "/app/client-service.jar"]
