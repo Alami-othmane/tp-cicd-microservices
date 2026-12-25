@@ -13,6 +13,8 @@ pipeline {
 
     environment {
         JAVA_HOME = 'C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.13.9-hotspot'
+        MAVEN_OPTS = '-Xmx512m'
+        PATH = "C:\\Program Files\\Docker\\Docker\\resources\\bin;${env.PATH}"
     }
 
     stages {
@@ -22,33 +24,19 @@ pipeline {
             }
         }
 
-        stage('Build & Test Microservices') {
+        stage('Build & Test Core Services') {
             parallel {
                 stage('Build Car') {
                     steps {
                         dir('car') {
-                            bat 'mvn -B clean verify'
+                            bat 'call mvn -B clean verify'
                         }
                     }
                 }
                 stage('Build Client') {
                     steps {
                         dir('client') {
-                            bat 'mvn -B clean verify'
-                        }
-                    }
-                }
-                stage('Build Gateway') {
-                    steps {
-                        dir('gateway') {
-                            bat 'mvn -B clean verify'
-                        }
-                    }
-                }
-                stage('Build Eureka') {
-                    steps {
-                        dir('server_eureka') {
-                            bat 'mvn -B clean verify'
+                            bat 'call mvn -B clean verify'
                         }
                     }
                 }
@@ -61,7 +49,7 @@ pipeline {
                     steps {
                         dir('car') {
                             withSonarQubeEnv('sonarqube') {
-                                bat '@mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=car -Dsonar.projectName=car -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                                bat '@call mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=car -Dsonar.projectName=car -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
                             }
                         }
                     }
@@ -70,8 +58,27 @@ pipeline {
                     steps {
                         dir('client') {
                             withSonarQubeEnv('sonarqube') {
-                                bat '@mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=client -Dsonar.projectName=client -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                                bat '@call mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=client -Dsonar.projectName=client -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Build & Test Cloud Services') {
+            parallel {
+                stage('Build Gateway') {
+                    steps {
+                        dir('gateway') {
+                            bat 'call mvn -B clean verify'
+                        }
+                    }
+                }
+                stage('Build Eureka') {
+                    steps {
+                        dir('server_eureka') {
+                            bat 'call mvn -B clean verify'
                         }
                     }
                 }
@@ -104,7 +111,7 @@ pipeline {
                 }
                 echo '''
 ============================================================
-  PIPELINE CI/CD MICROSERVICES - SUCCÈS
+  PIPELINE CI/CD MICROSERVICES - SUCCES
 ------------------------------------------------------------
   Eureka Server  : http://localhost:8761
   Consul UI      : http://localhost:8500
@@ -124,10 +131,10 @@ pipeline {
             junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
         }
         success {
-            echo 'Pipeline terminé avec succès : build, tests, analyses SonarQube et déploiement validés.'
+            echo 'Pipeline termine avec succes : build, tests, analyses SonarQube et deploiement valides.'
         }
         failure {
-            echo 'Échec du pipeline CI/CD : consultez les logs du stage en erreur.'
+            echo 'Echec du pipeline CI/CD : consultez les logs du stage en erreur.'
         }
     }
 }

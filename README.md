@@ -183,15 +183,16 @@ Pour exposer Jenkins (`localhost:8090`) à GitHub :
 
 ## 10. Explication du `Jenkinsfile` et des stages
 
-Le fichier [`Jenkinsfile`](Jenkinsfile) implémente un pipeline déclaratif adapté à Windows (`bat`) :
+Le fichier [`Jenkinsfile`](Jenkinsfile) implémente un pipeline déclaratif adapté à Windows (`bat`), optimisé pour une machine 8 Go de RAM grâce à une exécution parallèle par paires (`MAVEN_OPTS='-Xmx512m'`) :
 
 1. **`Checkout`** : récupère le code source depuis GitHub via `checkout scm`.
-2. **`Build & Test Microservices`** *(parallèle)* : exécute `mvn -B clean verify` **sans `-DskipTests`** sur `car`, `client`, `gateway` et `server_eureka` en parallèle.
-3. **`SonarQube Analysis`** *(parallèle)* : analyse `car` et `client` via `withSonarQubeEnv('sonarqube')` et `org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar`. Le préfixe `@mvn` empêche l'écho de la ligne de commande et Jenkins masque automatiquement `%SONAR_AUTH_TOKEN%`.
-4. **`Deploy Docker Compose`** : copie `deploy/.env.example` vers `deploy/.env` si absent, puis lance `docker compose up -d --build`.
-5. **`Verify Services Availability`** : vérifie activement (avec retries jusqu'à 90 s) les endpoints HTTP d'Eureka, Consul, Client, Car, Gateway et phpMyAdmin.
-6. **`Final Summary`** : affiche `docker compose ps` et l'ensemble des URLs d'accès.
-7. **Bloc `post`** : archive les rapports JUnit (`**/target/surefire-reports/*.xml`) et affiche le statut final.
+2. **`Build & Test Core Services`** *(parallèle)* : exécute `mvn -B clean verify` **sans `-DskipTests`** sur `car` et `client`.
+3. **`SonarQube Analysis`** *(parallèle)* : analyse `car` et `client` via `withSonarQubeEnv('sonarqube')` et `org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar`. Le préfixe `@call mvn` empêche l'écho de la ligne de commande et Jenkins masque automatiquement `%SONAR_AUTH_TOKEN%`.
+4. **`Build & Test Cloud Services`** *(parallèle)* : exécute `mvn -B clean verify` **sans `-DskipTests`** sur `gateway` et `server_eureka`.
+5. **`Deploy Docker Compose`** : copie `deploy/.env.example` vers `deploy/.env` si absent, puis lance `docker compose up -d --build`.
+6. **`Verify Services Availability`** : vérifie activement (avec retries jusqu'à 90 s) les endpoints HTTP d'Eureka, Consul, Client, Car, Gateway et phpMyAdmin.
+7. **`Final Summary`** : affiche `docker compose ps` et l'ensemble des URLs d'accès.
+8. **Bloc `post`** : archive les rapports JUnit (`**/target/surefire-reports/*.xml`) et affiche le statut final.
 
 ---
 
