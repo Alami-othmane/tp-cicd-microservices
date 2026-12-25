@@ -49,7 +49,9 @@ pipeline {
                     steps {
                         dir('car') {
                             withSonarQubeEnv('sonarqube') {
-                                bat '@call mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=car -Dsonar.projectName=car -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
+                                    bat '@powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim(); & mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=car -Dsonar.projectName=car -Dsonar.host.url=$env:SONAR_HOST_URL -Dsonar.login=$t; exit $LASTEXITCODE"'
+                                }
                             }
                         }
                     }
@@ -58,7 +60,9 @@ pipeline {
                     steps {
                         dir('client') {
                             withSonarQubeEnv('sonarqube') {
-                                bat '@call mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=client -Dsonar.projectName=client -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.login=%SONAR_AUTH_TOKEN%'
+                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
+                                    bat '@powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim(); & mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=client -Dsonar.projectName=client -Dsonar.host.url=$env:SONAR_HOST_URL -Dsonar.login=$t; exit $LASTEXITCODE"'
+                                }
                             }
                         }
                     }

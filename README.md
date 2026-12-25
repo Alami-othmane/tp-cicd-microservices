@@ -117,13 +117,13 @@ Jenkins fonctionne en tant que service Windows sur le port **`8090`** (`http://l
   - **Maven** : installé et nommé exactement **`maven`** (`C:\Maven\apache-maven-3.9.16`).
 - **Plugins requis** : `Git`, `GitHub`, `Pipeline` (`workflow-aggregator`), `SonarQube Scanner for Jenkins` (`sonar`), `Credentials` / `Credentials Binding`.
 - **Credential SonarQube** :
-  - Type : *Secret text*
-  - ID : `sonarqube-token`
-  - Valeur : token global généré dans SonarQube (**jamais versionné dans GitHub**).
+  - Type : *Secret file*
+  - ID : `sonarqube-token-file`
+  - Valeur : fichier contenant le token global généré dans SonarQube (**jamais versionné dans GitHub**).
 - **Serveur SonarQube (*Manage Jenkins → System → SonarQube servers*)** :
   - Name : `sonarqube`
   - Server URL : `http://localhost:9999`
-  - Server authentication token : `sonarqube-token`
+  - Injection de variables d'environnement activée (`SONAR_HOST_URL` injecté via `withSonarQubeEnv('sonarqube')`).
 - **Job Pipeline** :
   - Nom : **`cicd-microservices`**
   - Type : *Pipeline*
@@ -187,7 +187,7 @@ Le fichier [`Jenkinsfile`](Jenkinsfile) implémente un pipeline déclaratif adap
 
 1. **`Checkout`** : récupère le code source depuis GitHub via `checkout scm`.
 2. **`Build & Test Core Services`** *(parallèle)* : exécute `mvn -B clean verify` **sans `-DskipTests`** sur `car` et `client`.
-3. **`SonarQube Analysis`** *(parallèle)* : analyse `car` et `client` via `withSonarQubeEnv('sonarqube')` et `org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar`. Le préfixe `@call mvn` empêche l'écho de la ligne de commande et Jenkins masque automatiquement `%SONAR_AUTH_TOKEN%`.
+3. **`SonarQube Analysis`** *(parallèle)* : analyse `car` et `client` via `withSonarQubeEnv('sonarqube')` et `withCredentials([file(credentialsId: 'sonarqube-token-file', ...)])` avec `org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar`. Le préfixe `@powershell` empêche l'affichage de la commande et le token reste confiné au gestionnaire de credentials Jenkins.
 4. **`Build & Test Cloud Services`** *(parallèle)* : exécute `mvn -B clean verify` **sans `-DskipTests`** sur `gateway` et `server_eureka`.
 5. **`Deploy Docker Compose`** : copie `deploy/.env.example` vers `deploy/.env` si absent, puis lance `docker compose up -d --build`.
 6. **`Verify Services Availability`** : vérifie activement (avec retries jusqu'à 90 s) les endpoints HTTP d'Eureka, Consul, Client, Car, Gateway et phpMyAdmin.
