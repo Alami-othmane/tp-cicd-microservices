@@ -158,7 +158,7 @@ Le fichier [`deploy/docker-compose.yml`](deploy/docker-compose.yml) orchestre l'
 | `voiture-service` | `voiture-service` | `../car` | `8089:8089` | API Voitures (`/api/car`) |
 | `phpmyadmin` | `phpmyadmin-container` | `phpmyadmin/phpmyadmin` | `8081:80` | Administration MySQL |
 
-Les quatre `Dockerfile` utilisent un build multi-stage reproductible basé sur `maven:3.9.9-eclipse-temurin-17` et `eclipse-temurin:17-jre-alpine`, accompagné de fichiers `.dockerignore` excluant `target/` et `.mvn/`.
+Les quatre `Dockerfile` empaquettent directement les artefacts JAR préalablement compilés et testés par Jenkins (avec `eclipse-temurin:17-jre-alpine` et `.dockerignore` ne conservant que `target/*.jar`), évitant toute recompilation ou erreur réseau Maven Central dans Docker.
 
 ---
 

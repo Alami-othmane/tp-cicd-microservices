@@ -1,2 +1,5 @@
-target/
 .mvn/
+src/
+pom.xml
+target/*
+!target/*.jar
