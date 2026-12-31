@@ -307,3 +307,5 @@ Tous les conteneurs de la stack microservices (7 conteneurs) et de la stack Sona
 - **Déclenchement automatique validé :** chaque `git push` sur `main` envoie un événement `push` (HTTP `200`) via Ngrok vers Jenkins et démarre automatiquement le job `cicd-microservices` (`GitHubPushCause`).
 
 Ce TP valide la mise en Å“uvre de bout en bout d'un pipeline CI/CD moderne et sÃ©curisÃ© reliant **GitHub**, **Ngrok**, **Jenkins**, **Maven**, **SonarQube** et **Docker Compose**. Chaque push dÃ©clenche automatiquement la compilation, les tests rÃ©els, l'inspection qualitÃ© et le dÃ©ploiement multi-services, tout en gardant les secrets strictement hors du contrÃ´le de version.
+
+Vérification TP 32 du 31 décembre 2026 : pipeline Windows, Quality Gates car/client et déploiement Docker Compose validés lors du build manuel Jenkins nº 8.
