@@ -2,12 +2,11 @@ services:
   # Service MySQL
   mysql:
     image: mysql:8.0
-    container_name: mysql-container1
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       MYSQL_DATABASE: ${MYSQL_DATABASE_CLIENT:-Micro_ClientDB}
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     networks:
       - microservices-network
     healthcheck:
@@ -20,9 +19,8 @@ services:
   # Service Consul
   consul:
     image: consul:1.15.4
-    container_name: consul-container
     ports:
-      - "${CONSUL_PORT:-8500}:8500"
+      - "127.0.0.1:${CONSUL_PORT:-8500}:8500"
     networks:
       - microservices-network
 
@@ -30,9 +28,8 @@ services:
   eureka-server:
     build:
       context: ../server_eureka
-    container_name: eureka-server
     ports:
-      - "${EUREKA_PORT:-8761}:8761"
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
     networks:
       - microservices-network
     environment:
@@ -45,9 +42,8 @@ services:
   gateway-service:
     build:
       context: ../gateway
-    container_name: gateway-service
     ports:
-      - "${GATEWAY_PORT:-8888}:8888"
+      - "127.0.0.1:${GATEWAY_PORT:-8888}:8888"
     depends_on:
       mysql:
         condition: service_healthy
@@ -67,9 +63,8 @@ services:
   client-service:
     build:
       context: ../client
-    container_name: client-service
     ports:
-      - "${CLIENT_PORT:-8088}:8088"
+      - "127.0.0.1:${CLIENT_PORT:-8088}:8088"
     depends_on:
       mysql:
         condition: service_healthy
@@ -95,9 +90,8 @@ services:
   voiture-service:
     build:
       context: ../car
-    container_name: voiture-service
     ports:
-      - "${CAR_PORT:-8089}:8089"
+      - "127.0.0.1:${CAR_PORT:-8089}:8089"
     depends_on:
       mysql:
         condition: service_healthy
@@ -123,13 +117,12 @@ services:
   # Service phpMyAdmin
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
-    container_name: phpmyadmin-container
     environment:
       PMA_HOST: mysql
       PMA_PORT: ${MYSQL_PORT:-3306}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
     ports:
-      - "${PHPMYADMIN_PORT:-8081}:80"
+      - "127.0.0.1:${PHPMYADMIN_PORT:-8081}:80"
     networks:
       - microservices-network
 

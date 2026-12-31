@@ -2,6 +2,7 @@ pipeline {
     agent any
 
     options {
+        skipDefaultCheckout(true)
         timestamps()
         disableConcurrentBuilds()
         timeout(time: 30, unit: 'MINUTES')
@@ -12,10 +13,12 @@ pipeline {
     }
 
     environment {
-        JAVA_HOME = 'C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.13.9-hotspot'
+        COMPOSE_PROJECT_NAME = 'tp32'
         MAVEN_OPTS = '-Xmx512m'
         PATH = "C:\\Program Files\\Docker\\Docker\\resources\\bin;${env.PATH}"
     }
+
+    triggers { githubPush() }
 
     stages {
         stage('Checkout') {
@@ -24,7 +27,7 @@ pipeline {
             }
         }
 
-        stage('Build & Test Core Services') {
+        stage('Build & Test') {
             parallel {
                 stage('Build Car') {
                     steps {
@@ -40,64 +43,6 @@ pipeline {
                         }
                     }
                 }
-            }
-        }
-
-        stage('SonarQube Analysis') {
-            parallel {
-                stage('Analyze Car') {
-                    steps {
-                        dir('car') {
-                            withSonarQubeEnv('sonarqube') {
-                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
-                                    powershell '''
-                                        $ErrorActionPreference = 'Stop'
-                                        $t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim()
-                                        $mvnArgs = @(
-                                            '-B',
-                                            'org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar',
-                                            '-Dsonar.projectKey=car',
-                                            '-Dsonar.projectName=car',
-                                            "-Dsonar.host.url=$($env:SONAR_HOST_URL)",
-                                            "-Dsonar.login=$t"
-                                        )
-                                        & mvn @mvnArgs
-                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                                    '''
-                                }
-                            }
-                        }
-                    }
-                }
-                stage('Analyze Client') {
-                    steps {
-                        dir('client') {
-                            withSonarQubeEnv('sonarqube') {
-                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
-                                    powershell '''
-                                        $ErrorActionPreference = 'Stop'
-                                        $t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim()
-                                        $mvnArgs = @(
-                                            '-B',
-                                            'org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar',
-                                            '-Dsonar.projectKey=client',
-                                            '-Dsonar.projectName=client',
-                                            "-Dsonar.host.url=$($env:SONAR_HOST_URL)",
-                                            "-Dsonar.login=$t"
-                                        )
-                                        & mvn @mvnArgs
-                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                                    '''
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        stage('Build & Test Cloud Services') {
-            parallel {
                 stage('Build Gateway') {
                     steps {
                         dir('gateway') {
@@ -115,11 +60,68 @@ pipeline {
             }
         }
 
+        stage('SonarQube Analysis') {
+            parallel {
+                stage('Analyze Car') {
+                    steps {
+                        dir('car') {
+                            withSonarQubeEnv('SonarQube-Car') {
+                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
+                                    powershell '''
+                                        $ErrorActionPreference = 'Stop'
+                                        $t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim()
+                                        $mvnArgs = @(
+                                            '-B',
+                                            'org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar',
+                                            '-Dsonar.qualitygate.wait=true',
+                                            '-Dsonar.qualitygate.timeout=300',
+                                            '-Dsonar.projectKey=car',
+                                            '-Dsonar.projectName=car',
+                                            "-Dsonar.host.url=$($env:SONAR_HOST_URL)",
+                                            "-Dsonar.login=$t"
+                                        )
+                                        & mvn @mvnArgs
+                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                                    '''
+                                }
+                            }
+                        }
+                    }
+                }
+                stage('Analyze Client') {
+                    steps {
+                        dir('client') {
+                            withSonarQubeEnv('SonarQube-Client') {
+                                withCredentials([file(credentialsId: 'sonarqube-token-file', variable: 'SONAR_TOKEN_FILE')]) {
+                                    powershell '''
+                                        $ErrorActionPreference = 'Stop'
+                                        $t = (Get-Content -Raw $env:SONAR_TOKEN_FILE).Trim()
+                                        $mvnArgs = @(
+                                            '-B',
+                                            'org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar',
+                                            '-Dsonar.qualitygate.wait=true',
+                                            '-Dsonar.qualitygate.timeout=300',
+                                            '-Dsonar.projectKey=client',
+                                            '-Dsonar.projectName=client',
+                                            "-Dsonar.host.url=$($env:SONAR_HOST_URL)",
+                                            "-Dsonar.login=$t"
+                                        )
+                                        & mvn @mvnArgs
+                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                                    '''
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         stage('Deploy Docker Compose') {
             steps {
                 dir('deploy') {
                     bat '''
-                        if not exist .env copy /Y .env.example .env
+                        if not exist .env exit /b 1
                         docker compose up -d --build
                     '''
                 }
@@ -134,7 +136,8 @@ pipeline {
                         @{ Name = 'Consul';     Url = 'http://localhost:8500/v1/status/leader' },
                         @{ Name = 'Client';     Url = 'http://localhost:8088/api/client' },
                         @{ Name = 'Car';        Url = 'http://localhost:8089/api/car' },
-                        @{ Name = 'Gateway';    Url = 'http://localhost:8888/SERVICE-CLIENT/api/client' },
+                        @{ Name = 'Gateway Car'; Url = 'http://localhost:8888/SERVICE-CAR/api/car' },
+                        @{ Name = 'Gateway Client';    Url = 'http://localhost:8888/SERVICE-CLIENT/api/client' },
                         @{ Name = 'phpMyAdmin'; Url = 'http://localhost:8081' }
                     )
                     $deadline = (Get-Date).AddSeconds(180)
@@ -159,6 +162,12 @@ pipeline {
                             Write-Host "[FAIL] $($c.Name) -> $($c.Url)"
                         }
                         exit 1
+                    }
+                    $registered = (Invoke-RestMethod -Headers @{Accept='application/json'} -Uri 'http://localhost:8761/eureka/apps').applications.application
+                    foreach ($service in 'SERVICE-CAR','SERVICE-CLIENT','GATEWAY') {
+                        $app = $registered | Where-Object name -eq $service
+                        if ('UP' -notin $app.instance.status) { throw "Eureka: $service absent ou indisponible" }
+                        Write-Host "Eureka: $service UP"
                     }
                 '''
             }
